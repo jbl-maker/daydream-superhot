@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>SUPERHOT VR — Daydream WebXR</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Subtle full-screen feedback flashes -->
+  <div id="hit-flash" class="screen-flash"></div>
+  <div id="dash-flash" class="screen-flash"></div>
+
+  <!-- Desktop Crosshair (hidden in VR or menu) -->
+  <div id="crosshair" class="hidden">
+    <div class="crosshair-dot"></div>
+    <div class="crosshair-ring"></div>
+  </div>
+
+  <!-- Top / Bottom In-Game HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-card">
+        <span class="hud-label">WELLE</span>
+        <span id="hud-wave" class="hud-value">1</span>
+      </div>
+      <div class="hud-card hud-center-card">
+        <span class="hud-label">ZEITFLUSS</span>
+        <div class="time-bar-track">
+          <div id="hud-time-bar" class="time-bar-fill"></div>
+        </div>
+        <span id="hud-time-val" class="hud-sub">0.02x</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">GEGNER</span>
+        <span id="hud-enemies" class="hud-value accent">3</span>
+      </div>
+    </div>
+
+    <div id="center-banner" class="center-banner hidden">
+      <div id="banner-title" class="banner-title">SUPER</div>
+      <div id="banner-sub" class="banner-sub">ZEIT LÄUFT NUR BEI BEWEGUNG</div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="weapon-strip" id="weapon-strip">
+        <div class="weapon-slot active" data-weapon="0">
+          <span class="slot-key">1</span>
+          <span class="slot-name">PISTOLE</span>
+        </div>
+        <div class="weapon-slot" data-weapon="1">
+          <span class="slot-key">2</span>
+          <span class="slot-name">SCHROTFLINTE</span>
+        </div>
+        <div class="weapon-slot" data-weapon="2">
+          <span class="slot-key">3</span>
+          <span class="slot-name">KATANA</span>
+        </div>
+        <div class="weapon-slot" data-weapon="3">
+          <span class="slot-key">4</span>
+          <span class="slot-name">KRISTALL</span>
+        </div>
+      </div>
+
+      <div class="hud-status-row">
+        <span id="hud-ble-badge" class="status-pill">DAYDREAM: GETRENNT</span>
+        <span id="hud-ble-debug" class="status-pill debug-pill hidden">PKT: 0 | PAD: — | TASTE: —</span>
+        <span id="hud-weapon-state" class="status-pill accent-pill">BEREIT</span>
+        <span id="hud-score" class="status-pill">TREFFER: 0</span>
+        <button id="btn-hud-ble" class="mini-btn" type="button">BLE VERBINDEN</button>
+        <button id="btn-hud-vr" class="mini-btn" type="button">VR STARTEN</button>
+        <button id="btn-hud-menu" class="mini-btn" type="button">MENÜ (ESC)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Start / Pause Overlay -->
+  <div id="overlay" class="overlay">
+    <div class="panel">
+      <div class="title-block">
+        <div class="eyebrow">GOOGLE DAYDREAM VIEW · WEBXR + WEB BLUETOOTH</div>
+        <h1 class="game-title">SUPER<span class="accent">HOT</span> <span class="thin">VR</span></h1>
+        <p class="tagline">ZEIT LÄUFT NUR, WENN DU DICH BEWEGST.</p>
+      </div>
+
+      <div class="action-row">
+        <button id="btn-desktop" class="btn btn-primary" type="button">
+          DESKTOP-TESTMODUS STARTEN
+        </button>
+        <button id="btn-vr" class="btn btn-dark" type="button">
+          WEBXR VR STARTEN
+        </button>
+        <button id="btn-ble" class="btn btn-outline" type="button">
+          DAYDREAM CONTROLLER (BLE)
+        </button>
+      </div>
+
+      <div id="device-status" class="device-status">
+        <span id="status-xr">WebXR: Prüfe…</span>
+        <span class="sep">|</span>
+        <span id="status-ble">Daydream BLE: Getrennt</span>
+      </div>
+      <div id="ble-debug-menu" class="ble-debug hidden">PKT: 0 | PAD: — | TASTE: — | YAW: 0°</div>
+
+      <div class="controls-grid">
+        <div class="control-box">
+          <h3>DAYDREAM CONTROLLER (0xFE55)</h3>
+          <ul>
+            <li><strong>Zielen:</strong> 3D-Laserpointer per Orientierung</li>
+            <li><strong>Touchpad (halten):</strong> Controller-relatives Gehen (Kopf frei drehbar)</li>
+            <li><strong>Touchpad (schneller Wisch):</strong> Seitlicher Ausweich-Dash</li>
+            <li><strong>Touchpad-Klick:</strong> Feuern / Zuschlagen / Werfen</li>
+            <li><strong>Boden-Zielen + Doppelklick:</strong> Ducken (Anheben steht auf)</li>
+            <li><strong>Vol + / Vol −:</strong> Nächste / Vorherige Waffe</li>
+            <li><strong>App-Taste:</strong> Controller neu kalibrieren (Blick bleibt)</li>
+          </ul>
+        </div>
+
+        <div class="control-box">
+          <h3>DESKTOP-FALLBACK</h3>
+          <ul>
+            <li><strong>WASD:</strong> Kontinuierlich gehen</li>
+            <li><strong>Maus:</strong> Frei umsehen &amp; Zielen (Zeit bleibt bei 0.02x!)</li>
+            <li><strong>Linksklick:</strong> Waffe abfeuern / Katana / Kristall</li>
+            <li><strong>Mausrad oder 1–4:</strong> Waffe wechseln</li>
+            <li><strong>C / Strg:</strong> Ducken (Toggle, ohne Zeitfluss)</li>
+            <li><strong>Shift / Leertaste:</strong> Seitlicher Ausweich-Dash</li>
+            <li><strong>R:</strong> Ausrichtung zentrieren / Welle neu starten</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="weapons-preview">
+        <span><strong>1</strong> Pistole</span>
+        <span><strong>2</strong> Schrotflinte (5er-Streuung)</span>
+        <span><strong>3</strong> Katana (zerteilt Projektile)</span>
+        <span><strong>4</strong> Wurf-Kristall (kehrt nach 2s zurück)</span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
